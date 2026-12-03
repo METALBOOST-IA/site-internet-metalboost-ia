@@ -284,7 +284,7 @@ ${bodyHtml}
     description: meta.description,
     canonical: url,
     ogType: 'article',
-    ogImage: meta.cover,
+    ogImage: meta.ogImage || meta.cover, // JPEG de partage : LinkedIn lit mal le WebP
     jsonLd,
     body,
     activeBlog: true,

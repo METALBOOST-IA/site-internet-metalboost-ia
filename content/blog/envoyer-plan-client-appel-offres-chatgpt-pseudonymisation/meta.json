@@ -3,7 +3,8 @@
   "title": "Peut-on envoyer un plan client ou un appel d'offres à ChatGPT ? Ce qu'il faut retirer avant",
   "description": "Peut-on envoyer un plan client ou un appel d'offres à ChatGPT ? Les données à retirer et la méthode de pseudonymisation pour une PME de métallerie.",
   "date": "2026-11-04",
-  "cover": "/blog/envoyer-plan-client-appel-offres-chatgpt-pseudonymisation/image-1.png",
+  "cover": "/blog/envoyer-plan-client-appel-offres-chatgpt-pseudonymisation/image-1.webp",
   "coverAlt": "Main rédigeant un plan technique devant un écran affichant un appel d'offres flouté, en atelier de métallerie industriel.",
-  "readingMinutes": 9
+  "readingMinutes": 9,
+  "ogImage": "/blog/envoyer-plan-client-appel-offres-chatgpt-pseudonymisation/og.jpg"
 }
