@@ -5,7 +5,8 @@
 //
 // 1. Lit les fichiers HTML déposés dans blog-inbox/ (export "Télécharger HTML" de Blog&Post Studio)
 // 2. Les transforme en articles : content/blog/<slug>/{meta.json, article.html}
-//    (images distantes téléchargées dans public/blog/<slug>/)
+//    (images distantes téléchargées dans public/blog/<slug>/, converties en WebP par scripts/convert-image.py,
+//     avec un og.jpg de partage pour la première image ; nécessite Python + Pillow, sinon images gardées telles quelles)
 // 3. Régénère public/blog/index.html, public/blog/<slug>/index.html et le bloc blog du sitemap
 //
 // Métadonnées optionnelles, en commentaires HTML en tête du fichier déposé :
@@ -14,6 +15,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -80,6 +82,23 @@ function sanitize(html) {
     .replace(/(href|src)\s*=\s*("|')\s*javascript:[^"']*\2/gi, '$1=$2#$2')
 }
 
+// Conversion via scripts/convert-image.py (Pillow). Si Python ou Pillow manque, l'image d'origine est gardée.
+function convertImage(src, webp, og) {
+  const args = [path.join(ROOT, 'scripts', 'convert-image.py'), src, webp, ...(og ? [og] : [])]
+  for (const python of ['python', 'python3', 'py']) {
+    try {
+      execFileSync(python, args, { stdio: 'pipe' })
+      return true
+    } catch (e) {
+      if (e.code === 'ENOENT') continue // commande absente : on essaie la suivante
+      console.warn(`! conversion WebP impossible (${path.basename(src)}) : ${String(e.stderr || e.message).trim().split('\n').pop()}`)
+      return false
+    }
+  }
+  console.warn(`! Python introuvable : ${path.basename(src)} gardée telle quelle (installer Python et Pillow pour le WebP)`)
+  return false
+}
+
 async function downloadImages(html, slug) {
   const dir = path.join(PUBLIC_BLOG, slug)
   fs.mkdirSync(dir, { recursive: true })
@@ -98,8 +117,16 @@ async function downloadImages(html, slug) {
       { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' }[type] ||
       path.extname(new URL(url).pathname).replace('.', '') ||
       'jpg'
-    const file = `image-${n}.${ext}`
+    let file = `image-${n}.${ext}`
     fs.writeFileSync(path.join(dir, file), Buffer.from(await res.arrayBuffer()))
+    // PNG et JPEG deviennent du WebP ; la première image donne aussi og.jpg (partage LinkedIn)
+    if (['png', 'jpg', 'jpeg'].includes(ext)) {
+      const webp = `image-${n}.webp`
+      if (convertImage(path.join(dir, file), path.join(dir, webp), n === 1 ? path.join(dir, 'og.jpg') : null)) {
+        fs.unlinkSync(path.join(dir, file))
+        file = webp
+      }
+    }
     found.set(url, `/blog/${slug}/${file}`)
   }
   let out = html
@@ -145,6 +172,7 @@ async function importInbox() {
       cover,
       coverAlt,
       readingMinutes: Math.max(1, Math.round(words / 200)),
+      ...(fs.existsSync(path.join(PUBLIC_BLOG, slug, 'og.jpg')) ? { ogImage: `/blog/${slug}/og.jpg` } : {}),
     }
 
     fs.mkdirSync(path.join(CONTENT, slug), { recursive: true })
